@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestor financiero mensual</title>
+    
+    <!-- CSS: El diseño visual -->
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #eef2f5;
+            color: #333;
+            margin: 0;
+            padding: 0; /* Quitamos el padding global para la pantalla completa de bienvenida */
+        }
+        
+        /* ========================================== */
+        /* SISTEMA DE VISTAS (Pestañas)               */
+        /* ========================================== */
+        .vista {
+            display: none !important; /* Forzamos a ocultar todas las vistas por defecto */
+        }
+
+        .vista.activa {
+            display: block !important; /* Solo mostramos la que tiene la clase 'activa' */
+        }
+
+        /* Envolvemos las vistas de la app para darles padding general que no afecte a la bienvenida */
+        .contenedor-app {
+            padding: 20px;
+        }
+
+        /* ========================================== */
+        /* VISTA 1: BIENVENIDA Y LOGIN                */
+        /* ========================================== */
+        #vista-bienvenida {
+            height: 100vh;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(135deg, #2c3e50, #4ca1af); /* Fondo elegante */
+            color: white;
+            text-align: center;
+            margin: 0;
+            padding: 0;
+            transition: opacity 0.5s ease; /* Transición suave si decidimos desvanecerla */
+        }
+
+        #vista-bienvenida.activa {
+            display: flex !important; /* Usamos flexbox solo cuando esta vista está activa */
+        }
+
+        #vista-bienvenida h1 {
+            color: white;
+            font-size: 3em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        #vista-bienvenida p {
+            font-size: 1.2em;
+            margin-bottom: 30px;
+            color: #eef2f5;
+        }
+
+        /* Estilos específicos para la caja de login */
+        .formulario-login {
+            background-color: rgba(255, 255, 255, 0.1);
+            padding: 30px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px); /* Efecto cristal */
+            box-shadow: 0px 8px 32px rgba(0, 0, 0, 0.2);
+            width: 100%;
+            max-width: 320px;
+        }
+
+        .formulario-login input {
+            background-color: rgba(255, 255, 255, 0.9);
+            border: none;
+            padding: 15px;
+            margin-bottom: 15px;
+            font-size: 1em;
+            border-radius: 8px;
+            color: #333;
+        }
+
+        .btn-entrar {
+            background-color: #28a745;
+            color: white;
+            font-size: 1.1em;
+            padding: 15px;
+            width: 100%;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0px 4px 15px rgba(40, 167, 69, 0.4);
+            transition: transform 0.2s, background-color 0.2s;
+        }
+
+        .btn-entrar:hover {
+            background-color: #218838;
+            transform: scale(1.02); 
+        }
+
+        .btn-entrar:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        /* ========================================== */
+        /* MENÚ DE NAVEGACIÓN SUPERIOR                */
+        /* ========================================== */
+        nav {
+            display: none; /* Se oculta en la bienvenida */
+            background-color: #2c3e50;
+            padding: 15px 20px;
+            box-shadow: 0px 4px 10px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+
+        nav button {
+            background-color: transparent;
+            color: #aeb6bf;
+            border: 2px solid transparent;
+            padding: 10px 20px;
+            margin: 0 5px;
+            width: auto; /* Anula el 100% de los botones normales */
+            display: inline-block;
+            transition: all 0.3s;
+        }
+
+        nav button:hover {
+            color: white;
+            background-color: rgba(255,255,255,0.1);
+        }
+
+        nav button.menu-activo {
+            color: white;
+            border-bottom: 2px solid #3498db;
+            background-color: transparent;
+        }
+
+        /* ========================================== */
+        /* CONTENEDOR PRINCIPAL DE LAS APP            */
+        /* ========================================== */
+        .contenedor {
+            background-color: white;
+            max-width: 700px;
+            margin: 0 auto; 
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0px 8px 16px rgba(0,0,0,0.1);
+        }
+
+        h2, h3 {
+            text-align: center;
+            color: #2c3e50;
+        }
+
+        /* Diseño de los controles superiores (Mes e Ingresos) */
+        .panel-control {
+            background-color: #f8f9fa;
+            border: 1px solid #e9ecef;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .fila-control {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* Tarjetas de resumen (Dashboard) */
+        .tarjetas-resumen {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 25px;
+        }
+
+        .tarjeta {
+            flex: 1;
+            background-color: #f8f9fa;
+            padding: 15px 10px;
+            border-radius: 8px;
+            text-align: center;
+            border-left: 5px solid #ccc;
+        }
+
+        .tarjeta-ingreso { border-color: #28a745; }
+        .tarjeta-gasto { border-color: #dc3545; }
+        .tarjeta-saldo { border-color: #007bff; }
+
+        .tarjeta span {
+            display: block;
+            font-size: 20px;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+
+        /* Formularios generales */
+        input, select {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 10px;
+            border: 1px solid #ced4da;
+            border-radius: 5px;
+            box-sizing: border-box; 
+        }
+
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 12px;
+            width: 100%;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.2s;
+        }
+
+        button:hover { background-color: #2980b9; }
+        .btn-verde { background-color: #28a745; margin-top: 5px;}
+        .btn-verde:hover { background-color: #218838; }
+        .btn-rojo { background-color: #dc3545; padding: 5px 10px; width: auto; font-size: 12px;}
+        .btn-rojo:hover { background-color: #c82333; }
+        .btn-gris { background-color: #6c757d; }
+        .btn-gris:hover { background-color: #5a6268; }
+
+        .mensaje-error {
+            color: #dc3545;
+            font-size: 14px;
+            text-align: center;
+            margin-top: 5px;
+            font-weight: bold;
+            min-height: 20px;
+        }
+
+        /* Layout para carga de gasto y categoría */
+        .fila-gasto {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        
+        .fila-gasto select { margin-bottom: 0; }
+        
+        #nueva-categoria-input {
+            display: none; /* Oculto por defecto */
+        }
+
+        /* Tabla y Gráficos */
+        table {
+            width: 100%;
+            margin-top: 15px;
+            border-collapse: collapse;
+        }
+        th, td {
+            border-bottom: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+        th { background-color: #f8f9fa; }
+
+        .contenedor-grafico {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 2px solid #eee;
+            height: 300px;
+            display: flex;
+            justify-content: center;
+        }
+        
+        .contenedor-grafico-historial {
+            height: 400px;
+            margin-top: 20px;
+        }
+    </style>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels"></script>
+</head>
+<body>
+
+    <!-- ========================================== -->
+    <!-- VISTA 1: PANTALLA DE BIENVENIDA Y LOGIN    -->
+    <!-- ========================================== -->
+    <div id="vista-bienvenida" class="vista activa">
+        <h1>Bienvenido a tu gestor de gastos</h1>
+        <p>Administrá tus finanzas mensuales de forma inteligente y profesional.</p>
+        
+        <!-- Nuevo formulario de ingreso simulado -->
+        <div class="formulario-login">
+            <input type="email" id="login-email" placeholder="Correo electrónico">
+            <input type="password" id="login-password" placeholder="Contraseña">
+            
+            <button class="btn-entrar" id="btn-login" onclick="simularLogin()">Ingresar al sistema</button>
+            <div id="login-error" class="mensaje-error" style="color: #ffcccc; margin-top: 10px; font-weight: normal; min-height: 20px;"></div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- BARRA DE NAVEGACIÓN (Se oculta en bienvenida)-->
+    <!-- ========================================== -->
+    <nav id="barra-navegacion">
+        <button id="btn-nav-carga" class="menu-activo" onclick="cambiarVista('vista-carga')">Cargar nuevos gastos</button>
+        <button id="btn-nav-historial" onclick="cambiarVista('vista-historial')">Historial de mis gastos</button>
+    </nav>
+
+    <!-- ========================================== -->
+    <!-- VISTA 2: CARGA DE GASTOS (El Dashboard)    -->
+    <!-- ========================================== -->
+    <div id="vista-carga" class="vista">
+        <div class="contenedor-app">
+            <div class="contenedor">
+                <h2>Panel de control mensual</h2>
+                
+                <!-- PANEL SUPERIOR: Selección de mes e ingreso -->
+                <div class="panel-control">
+                    <div class="fila-control">
+                        <label style="font-weight: bold; width: 40%;">Seleccionar mes:</label>
+                        <input type="month" id="selector-mes" onchange="cambiarMes()" style="margin-bottom: 0;">
+                    </div>
+                    <hr style="width: 100%; border: 0.5px solid #eee;">
+                    <div class="fila-control">
+                        <input type="number" id="input-ingreso" placeholder="Ingreso total (Ej. 1500000)" style="margin-bottom: 0;">
+                        <button onclick="fijarIngreso()" style="width: 40%; background-color: #2c3e50;">Guardar sueldo</button>
+                    </div>
+                    <div id="error-superior" class="mensaje-error"></div>
+                </div>
+
+                <!-- TARJETAS DE DASHBOARD -->
+                <div class="tarjetas-resumen">
+                    <div class="tarjeta tarjeta-ingreso">
+                        Ingresos
+                        <span id="lbl-ingreso">$0</span>
+                    </div>
+                    <div class="tarjeta tarjeta-gasto">
+                        Gastos
+                        <span id="lbl-gastos">$0</span>
+                    </div>
+                    <div class="tarjeta tarjeta-saldo">
+                        Saldo restante
+                        <span id="lbl-saldo">$0</span>
+                    </div>
+                </div>
+
+                <!-- PANEL DE CARGA DE GASTOS -->
+                <h3>Registrar nuevo gasto</h3>
+                <input type="text" id="descripcion" placeholder="¿En qué gastaste? (Ej. Supermercado)">
+                <input type="number" id="monto" placeholder="Monto (Ej. 15000)">
+                
+                <div class="fila-gasto">
+                    <select id="categoria" onchange="verificarNuevaCategoria()">
+                        <option value="Supermercado">Supermercado</option>
+                        <option value="Transporte">Transporte</option>
+                        <option value="Gastos del hogar">Gastos del hogar</option>
+                        <option value="Ocio">Ocio</option>
+                        <!-- Opción especial para agregar nueva -->
+                        <option value="nueva_cat" style="font-weight: bold; color: #007bff;">+ Agregar categoría...</option>
+                    </select>
+                </div>
+                
+                <div id="contenedor-nueva-categoria" style="display: none; margin-bottom: 10px;">
+                    <div style="display: flex; gap: 10px;">
+                        <input type="text" id="input-nueva-categoria" placeholder="Nombre de nueva categoría" style="margin-bottom: 0;">
+                        <button onclick="guardarNuevaCategoria()" style="width: auto; padding: 10px 15px;">Guardar</button>
+                        <button class="btn-gris" onclick="cancelarNuevaCategoria()" style="width: auto; padding: 10px 15px;">X</button>
+                    </div>
+                </div>
+
+                <button class="btn-verde" id="btn-agregar-gasto" onclick="registrarGasto()">Agregar gasto al mes actual</button>
+                <div id="error-gasto" class="mensaje-error"></div>
+
+                <!-- TABLA -->
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Descripción</th>
+                            <th>Categoría</th>
+                            <th>Monto</th>
+                            <th>Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaCuerpo">
+                        <!-- Se llena automáticamente con JS -->
+                    </tbody>
+                </table>
+
+                <!-- GRÁFICO DONA -->
+                <div class="contenedor-grafico">
+                    <canvas id="graficoGastos"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- VISTA 3: HISTORIAL Y COMPARACIÓN           -->
+    <!-- ========================================== -->
+    <div id="vista-historial" class="vista">
+        <div class="contenedor-app">
+            <div class="contenedor" style="max-width: 800px;">
+                <h2>Historial de mis gastos</h2>
+                <p style="text-align: center; color: #666;">Comparativa de categorías a lo largo de los meses.</p>
+                
+                <!-- GRÁFICO DE BARRAS -->
+                <div class="contenedor-grafico-historial">
+                    <canvas id="graficoHistorial"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- JAVASCRIPT: LÓGICA Y ESTADO                -->
+    <!-- ========================================== -->
+    <script>
+        // Memoria de la aplicación
+        let baseDeDatos = {};
+        let mesActual = ""; 
+        let graficoDona; 
+        let graficoBarras;
+
+        // Lista de categorías maestras (dinámica)
+        let categoriasMaestras = ["Supermercado", "Transporte", "Gastos del hogar", "Ocio"];
+        
+        // Diccionario de colores para mantener consistencia
+        let coloresCategorias = {
+            "Supermercado": '#FF6384',
+            "Transporte": '#36A2EB',
+            "Gastos del hogar": '#FFCE56',
+            "Ocio": '#4BC0C0'
+        };
+
+        window.onload = function() {
+            Chart.register(ChartDataLabels);
+            
+            // Calculamos el mes actual
+            let hoy = new Date();
+            let año = hoy.getFullYear();
+            let mes = (hoy.getMonth() + 1).toString().padStart(2, '0'); 
+            mesActual = año + "-" + mes; 
+            
+            document.getElementById("selector-mes").value = mesActual;
+
+            // Cargamos datos falsos del mes anterior
+            cargarDatosDePrueba(hoy);
+
+            prepararMes(mesActual);
+            inicializarGraficoDona();
+            inicializarGraficoBarras();
+            
+            // La vista de bienvenida ya está activa por CSS al cargar
+        }
+
+        // ==========================================
+        // SIMULACIÓN DE LOGIN CON EFECTO DE CARGA
+        // ==========================================
+        function simularLogin() {
+            let email = document.getElementById("login-email").value;
+            let pass = document.getElementById("login-password").value;
+            let errorLogin = document.getElementById("login-error");
+            let btnLogin = document.getElementById("btn-login");
+
+            // Validación simple para que no pasen sin escribir nada
+            if (email === "" || pass === "") {
+                errorLogin.innerText = "Por favor, completá tu correo y contraseña.";
+                return;
+            }
+
+            // Cambiamos el aspecto visual del botón para dar feedback al usuario
+            errorLogin.innerText = "";
+            let textoOriginal = btnLogin.innerText;
+            btnLogin.innerText = "Cargando...";
+            btnLogin.disabled = true; // Desactivamos el botón para evitar múltiples clics
+
+            // setTimeout espera X milisegundos y luego ejecuta el código que tiene adentro
+            // 1000 milisegundos = 1 segundo
+            setTimeout(() => {
+                // Restauramos el botón a su estado normal (por si luego cierra sesión)
+                document.getElementById("login-email").value = "";
+                document.getElementById("login-password").value = "";
+                btnLogin.innerText = textoOriginal;
+                btnLogin.disabled = false;
+                
+                // Ejecutamos el cambio de pantalla
+                cambiarVista('vista-carga');
+            }, 1000); 
+        }
+
+        // ==========================================
+        // SISTEMA DE NAVEGACIÓN ENTRE PANTALLAS
+        // ==========================================
+        function cambiarVista(idVistaObjetivo) {
+            // 1. Ocultamos todas las vistas quitando la clase 'activa'
+            let vistas = document.getElementsByClassName("vista");
+            for (let i = 0; i < vistas.length; i++) {
+                vistas[i].classList.remove("activa");
+            }
+
+            // 2. Mostramos la vista solicitada
+            document.getElementById(idVistaObjetivo).classList.add("activa");
+
+            // 3. Forzamos el scroll hacia la parte superior de la página
+            window.scrollTo(0, 0);
+
+            // 4. Manejo de la barra de navegación
+            if (idVistaObjetivo === 'vista-bienvenida') {
+                document.getElementById('barra-navegacion').style.display = 'none';
+            } else {
+                // Hacemos visible el menú superior
+                document.getElementById('barra-navegacion').style.display = 'block';
+                
+                // Actualizamos los botones activos visualmente
+                document.getElementById('btn-nav-carga').classList.remove('menu-activo');
+                document.getElementById('btn-nav-historial').classList.remove('menu-activo');
+                
+                if (idVistaObjetivo === 'vista-carga') {
+                    document.getElementById('btn-nav-carga').classList.add('menu-activo');
+                    renderizarTodo(); // Asegurarnos de dibujar al volver
+                } else if (idVistaObjetivo === 'vista-historial') {
+                    document.getElementById('btn-nav-historial').classList.add('menu-activo');
+                    actualizarGraficoHistorial(); 
+                }
+            }
+        }
+
+        // ==========================================
+        // GESTIÓN DE CATEGORÍAS PERSONALIZADAS
+        // ==========================================
+        function verificarNuevaCategoria() {
+            let select = document.getElementById("categoria");
+            let divNueva = document.getElementById("contenedor-nueva-categoria");
+            let btnAgregar = document.getElementById("btn-agregar-gasto");
+
+            if (select.value === "nueva_cat") {
+                divNueva.style.display = "block";
+                btnAgregar.disabled = true; // Desactivar botón agregar gasto temporalmente
+                document.getElementById("input-nueva-categoria").focus();
+            } else {
+                divNueva.style.display = "none";
+                btnAgregar.disabled = false;
+            }
+        }
+
+        function cancelarNuevaCategoria() {
+            let select = document.getElementById("categoria");
+            document.getElementById("contenedor-nueva-categoria").style.display = "none";
+            document.getElementById("input-nueva-categoria").value = "";
+            document.getElementById("btn-agregar-gasto").disabled = false;
+            
+            // Volver a la primera opción ("Supermercado" o la que esté primera)
+            select.selectedIndex = 0; 
+        }
+
+        function generarColorAleatorio() {
+            // Genera un color hexadecimal random
+            let letras = '0123456789ABCDEF';
+            let color = '#';
+            for (let i = 0; i < 6; i++) {
+                color += letras[Math.floor(Math.random() * 16)];
+            }
+            return color;
+        }
+
+        function guardarNuevaCategoria() {
+            let inputCat = document.getElementById("input-nueva-categoria");
+            let nombreCat = inputCat.value.trim();
+            let errorText = document.getElementById("error-gasto");
+
+            // Capitalizar la primera letra (Normativa RAE)
+            if (nombreCat.length > 0) {
+                nombreCat = nombreCat.charAt(0).toUpperCase() + nombreCat.slice(1).toLowerCase();
+            }
+
+            if (nombreCat === "") {
+                errorText.innerText = "El nombre de la categoría no puede estar vacío.";
+                return;
+            }
+
+            if (categoriasMaestras.includes(nombreCat)) {
+                 errorText.innerText = "Esta categoría ya existe.";
+                 return;
+            }
+
+            errorText.innerText = "";
+
+            // 1. Agregar a la lista maestra y crearle un color
+            categoriasMaestras.push(nombreCat);
+            coloresCategorias[nombreCat] = generarColorAleatorio();
+
+            // 2. Agregar la opción al <select> HTML antes de la opción especial "nueva_cat"
+            let select = document.getElementById("categoria");
+            let nuevaOpcion = document.createElement("option");
+            nuevaOpcion.value = nombreCat;
+            nuevaOpcion.text = nombreCat;
+            
+            // Insertar justo antes del último elemento (que es el de agregar nueva)
+            select.insertBefore(nuevaOpcion, select.options[select.options.length - 1]);
+
+            // 3. Limpiar y resetear la vista
+            inputCat.value = "";
+            document.getElementById("contenedor-nueva-categoria").style.display = "none";
+            document.getElementById("btn-agregar-gasto").disabled = false;
+            
+            // Seleccionar automáticamente la categoría recién creada
+            select.value = nombreCat;
+            
+            // 4. Asegurarnos que todos los gráficos se enteren de la nueva categoría
+            actualizarEstructuraGraficos();
+        }
+
+        // ==========================================
+        // GESTIÓN DE DATOS (MES A MES)
+        // ==========================================
+        function prepararMes(mes) {
+            if (baseDeDatos[mes] == undefined) {
+                baseDeDatos[mes] = {
+                    ingreso: 0,
+                    gastos: [] 
+                };
+            }
+        }
+
+        function cambiarMes() {
+            mesActual = document.getElementById("selector-mes").value;
+            prepararMes(mesActual);
+            renderizarTodo();
+        }
+
+        function fijarIngreso() {
+            let valor = document.getElementById("input-ingreso").value;
+            let errorText = document.getElementById("error-superior");
+            
+            if (valor === "" || valor <= 0) {
+                errorText.innerText = "Por favor, ingresá un monto válido.";
+                return;
+            }
+            errorText.innerText = "";
+            baseDeDatos[mesActual].ingreso = parseFloat(valor);
+            document.getElementById("input-ingreso").value = "";
+            renderizarTodo(); 
+        }
+
+        function registrarGasto() {
+            let desc = document.getElementById("descripcion").value;
+            let monto = document.getElementById("monto").value;
+            let cat = document.getElementById("categoria").value;
+            let errorText = document.getElementById("error-gasto");
+
+            if (cat === "nueva_cat") {
+                errorText.innerText = "Por favor, guardá la nueva categoría o elegí una existente.";
+                return;
+            }
+
+            if (desc === "" || monto === "") {
+                errorText.innerText = "Completá la descripción y el monto.";
+                return; 
+            }
+            errorText.innerText = "";
+
+            let nuevoGasto = {
+                id: Date.now(), 
+                descripcion: desc,
+                monto: parseFloat(monto),
+                categoria: cat
+            };
+
+            baseDeDatos[mesActual].gastos.push(nuevoGasto);
+
+            document.getElementById("descripcion").value = "";
+            document.getElementById("monto").value = "";
+            renderizarTodo();
+        }
+
+        function eliminarGasto(idDelGasto) {
+            baseDeDatos[mesActual].gastos = baseDeDatos[mesActual].gastos.filter(gasto => gasto.id !== idDelGasto);
+            renderizarTodo();
+        }
+
+        // ==========================================
+        // RENDERIZADO VISUAL
+        // ==========================================
+        function renderizarTodo() {
+            let datosDelMes = baseDeDatos[mesActual];
+            
+            // Crear el diccionario de totales dinámicamente según categorías maestras
+            let totalesPorCategoria = {};
+            categoriasMaestras.forEach(cat => totalesPorCategoria[cat] = 0);
+            
+            let totalGastado = 0;
+
+            datosDelMes.gastos.forEach(gasto => {
+                // Si por alguna razón hay un gasto con categoría que fue borrada (no aplica acá, pero es buena práctica)
+                if(totalesPorCategoria[gasto.categoria] !== undefined){
+                    totalesPorCategoria[gasto.categoria] += gasto.monto;
+                }
+                totalGastado += gasto.monto;
+            });
+
+            let saldoRestante = datosDelMes.ingreso - totalGastado;
+            document.getElementById("lbl-ingreso").innerText = "$" + datosDelMes.ingreso;
+            document.getElementById("lbl-gastos").innerText = "$" + totalGastado;
+            document.getElementById("lbl-saldo").innerText = "$" + saldoRestante;
+
+            if (saldoRestante < 0) {
+                document.getElementById("lbl-saldo").style.color = "#dc3545"; 
+            } else {
+                document.getElementById("lbl-saldo").style.color = "#28a745"; 
+            }
+
+            let tabla = document.getElementById("tablaCuerpo");
+            tabla.innerHTML = ""; 
+            
+            datosDelMes.gastos.forEach(gasto => {
+                tabla.innerHTML += `
+                    <tr>
+                        <td>${gasto.descripcion}</td>
+                        <td>${gasto.categoria}</td>
+                        <td>$${gasto.monto}</td>
+                        <td><button class="btn-rojo" onclick="eliminarGasto(${gasto.id})">Borrar</button></td>
+                    </tr>
+                `;
+            });
+
+            // Actualizar datos del gráfico Dona dinámicamente
+            let datosDona = [];
+            let coloresDona = [];
+            let etiquetasDona = [];
+
+            categoriasMaestras.forEach(cat => {
+                let monto = totalesPorCategoria[cat] || 0;
+                // Solo agregar al gráfico si el monto es mayor a 0, para no tener porciones vacías extrañas
+                if (monto > 0) {
+                    datosDona.push(monto);
+                    coloresDona.push(coloresCategorias[cat]);
+                    etiquetasDona.push(cat);
+                }
+            });
+
+            // Si todo está en 0, mostrar el gráfico vacío estructural
+            if (datosDona.length === 0) {
+                graficoDona.data.labels = categoriasMaestras;
+                graficoDona.data.datasets[0].data = Array(categoriasMaestras.length).fill(0);
+                graficoDona.data.datasets[0].backgroundColor = categoriasMaestras.map(cat => coloresCategorias[cat]);
+            } else {
+                graficoDona.data.labels = etiquetasDona;
+                graficoDona.data.datasets[0].data = datosDona;
+                graficoDona.data.datasets[0].backgroundColor = coloresDona;
+            }
+
+            graficoDona.update();
+        }
+
+        // ==========================================
+        // CONFIGURACIÓN DE GRÁFICOS (Chart.js)
+        // ==========================================
+        function inicializarGraficoDona() {
+            const lienzo = document.getElementById('graficoGastos').getContext('2d');
+            
+            let coloresIniciales = categoriasMaestras.map(cat => coloresCategorias[cat]);
+            let datosIniciales = Array(categoriasMaestras.length).fill(0);
+
+            graficoDona = new Chart(lienzo, {
+                type: 'doughnut', 
+                data: {
+                    labels: categoriasMaestras,
+                    datasets: [{
+                        data: datosIniciales,
+                        backgroundColor: coloresIniciales 
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: {
+                        datalabels: {
+                            color: '#ffffff', font: { weight: 'bold', size: 14 },
+                            formatter: (value, context) => {
+                                if (value === 0) return '';
+                                let datos = context.chart.data.datasets[0].data;
+                                let total = datos.reduce((a, b) => a + b, 0); 
+                                return Math.round((value / total) * 100) + '%';
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function inicializarGraficoBarras() {
+            const lienzo = document.getElementById('graficoHistorial').getContext('2d');
+            
+            // Crear datasets iniciales basados en las categorías maestras
+            let datasetsIniciales = categoriasMaestras.map(cat => {
+                return {
+                    label: cat,
+                    backgroundColor: coloresCategorias[cat],
+                    data: []
+                }
+            });
+
+            graficoBarras = new Chart(lienzo, {
+                type: 'bar', 
+                data: {
+                    labels: [], 
+                    datasets: datasetsIniciales
+                },
+                options: {
+                    responsive: true, 
+                    maintainAspectRatio: false,
+                    plugins: {
+                        datalabels: { display: false }
+                    },
+                    scales: {
+                        y: { beginAtZero: true }
+                    }
+                }
+            });
+        }
+
+        // Función crucial cuando agregamos una nueva categoría: resetear la estructura subyacente de los gráficos
+        function actualizarEstructuraGraficos() {
+            // Reconstruir datasets del gráfico de barras para que acepte la nueva categoría
+            let nuevosDatasets = categoriasMaestras.map(cat => {
+                // Si la categoría ya existía, intentamos conservar sus datos antiguos
+                let datasetExistente = graficoBarras.data.datasets.find(ds => ds.label === cat);
+                return {
+                    label: cat,
+                    backgroundColor: coloresCategorias[cat],
+                    data: datasetExistente ? datasetExistente.data : []
+                };
+            });
+            
+            graficoBarras.data.datasets = nuevosDatasets;
+            graficoBarras.update();
+            
+            // El gráfico de dona se reconstruye solo cada vez que se llama a renderizarTodo()
+        }
+
+        function actualizarGraficoHistorial() {
+            let meses = Object.keys(baseDeDatos).sort();
+            
+            // Inicializar arrays de datos vacíos para cada categoría
+            let datosPorCategoria = {};
+            categoriasMaestras.forEach(cat => datosPorCategoria[cat] = []);
+
+            // Llenar los datos recorriendo meses
+            meses.forEach(mes => {
+                // Inicializar totales de este mes particular
+                let totalesMes = {};
+                categoriasMaestras.forEach(cat => totalesMes[cat] = 0);
+                
+                baseDeDatos[mes].gastos.forEach(gasto => {
+                    if(totalesMes[gasto.categoria] !== undefined){
+                        totalesMes[gasto.categoria] += gasto.monto;
+                    }
+                });
+
+                // Empujar cada total a su respectivo array
+                categoriasMaestras.forEach(cat => {
+                    datosPorCategoria[cat].push(totalesMes[cat]);
+                });
+            });
+
+            // Actualizar etiquetas (los meses)
+            graficoBarras.data.labels = meses;
+            
+            // Inyectar los arrays correspondientes a cada dataset
+            graficoBarras.data.datasets.forEach(dataset => {
+                let categoria = dataset.label;
+                if(datosPorCategoria[categoria]) {
+                     dataset.data = datosPorCategoria[categoria];
+                }
+            });
+            
+            graficoBarras.update();
+        }
+
+        // ==========================================
+        // FUNCIÓN AUXILIAR: DATOS DE MUESTRA
+        // ==========================================
+        function cargarDatosDePrueba(fechaHoy) {
+            let mesPasado = new Date(fechaHoy);
+            mesPasado.setMonth(mesPasado.getMonth() - 1);
+            let añoAnt = mesPasado.getFullYear();
+            let mesAnt = (mesPasado.getMonth() + 1).toString().padStart(2, '0');
+            let strMesAnterior = añoAnt + "-" + mesAnt;
+
+            baseDeDatos[strMesAnterior] = {
+                ingreso: 1500000,
+                gastos: [
+                    { id: 1, descripcion: "Supermercado (Compra mensual)", monto: 200000, categoria: "Supermercado" },
+                    { id: 2, descripcion: "Alquiler y expensas", monto: 450000, categoria: "Gastos del hogar" },
+                    { id: 3, descripcion: "Internet y luz", monto: 45000, categoria: "Gastos del hogar" },
+                    { id: 4, descripcion: "Nafta auto", monto: 80000, categoria: "Transporte" },
+                    { id: 5, descripcion: "Cena fuera", monto: 35000, categoria: "Ocio" }
+                ]
+            };
+        }
+    </script>
+</body>
+</html>
