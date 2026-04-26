@@ -5,21 +5,59 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gestor financiero mensual</title>
     
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels"></script>
+
+    <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore-compat.js"></script>
+
     <style>
+        /* ========================================== */
+        /* VARIABLES CSS (Para el Modo Oscuro)        */
+        /* ========================================== */
+        :root {
+            --bg-body: #eef2f5;
+            --text-main: #333333;
+            --bg-card: #ffffff;
+            --bg-panel: #f8f9fa;
+            --border-color: #e9ecef;
+            --border-input: #ced4da;
+            --bg-nav: #2c3e50;
+            --text-nav: #aeb6bf;
+            --text-nav-hover: #ffffff;
+            --bg-input: #ffffff;
+            --text-input: #333333;
+            --table-header: #f8f9fa;
+        }
+
+        body.dark-mode {
+            --bg-body: #121212;
+            --text-main: #e0e0e0;
+            --bg-card: #1e1e1e;
+            --bg-panel: #2d2d2d;
+            --border-color: #404040;
+            --border-input: #555555;
+            --bg-nav: #1a1a1a;
+            --text-nav: #888888;
+            --text-nav-hover: #ffffff;
+            --bg-input: #333333;
+            --text-input: #e0e0e0;
+            --table-header: #2d2d2d;
+        }
+
         /* ========================================== */
         /* RESET Y ESTILOS GLOBALES                   */
         /* ========================================== */
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #eef2f5;
-            color: #333;
+            background-color: var(--bg-body);
+            color: var(--text-main);
             margin: 0;
             padding: 0; 
+            transition: background-color 0.3s, color 0.3s;
         }
 
-        /* ========================================== */
-        /* GESTOR DE VISTAS                           */
-        /* ========================================== */
         .vista { display: none !important; }
         .vista.activa { display: block !important; }
         .contenedor-app { padding: 20px; }
@@ -37,23 +75,11 @@
             text-align: center;
             margin: 0;
             padding: 0;
-            transition: opacity 0.5s ease; 
         }
 
         #vista-bienvenida.activa { display: flex !important; }
-
-        #vista-bienvenida h1 {
-            color: white;
-            font-size: 3em;
-            margin-bottom: 10px;
-            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
-        }
-
-        #vista-bienvenida p {
-            font-size: 1.2em;
-            margin-bottom: 30px;
-            color: #eef2f5;
-        }
+        #vista-bienvenida h1 { font-size: 3em; margin-bottom: 10px; text-shadow: 2px 2px 4px rgba(0,0,0,0.3); color: white;}
+        #vista-bienvenida p { font-size: 1.2em; margin-bottom: 30px; color: #eef2f5; }
 
         .formulario-login {
             background-color: rgba(255, 255, 255, 0.1);
@@ -63,9 +89,11 @@
             box-shadow: 0px 8px 32px rgba(0, 0, 0, 0.2);
             width: 100%;
             max-width: 320px;
+            text-align: left;
         }
 
-        .formulario-login input {
+        .formulario-login input[type="email"], 
+        .formulario-login input[type="password"] {
             background-color: rgba(255, 255, 255, 0.9);
             border: none;
             padding: 15px;
@@ -73,195 +101,141 @@
             font-size: 1em;
             border-radius: 8px;
             color: #333;
+            width: 100%;
+            box-sizing: border-box;
         }
+
+        .opciones-login { display: flex; align-items: center; gap: 8px; margin-bottom: 15px; color: #eef2f5; font-size: 0.95em; }
+        .opciones-login input[type="checkbox"] { width: 18px; height: 18px; margin: 0; cursor: pointer; }
+        .texto-ayuda { color: #cfd8dc; display: block; margin-bottom: 15px; font-size: 0.85em; }
+        .botones-login { display: flex; flex-direction: column; gap: 10px; }
 
         /* ========================================== */
         /* COMPONENTES DE NAVEGACIÓN                  */
         /* ========================================== */
         nav {
             display: none; 
-            background-color: #2c3e50;
+            background-color: var(--bg-nav);
             padding: 15px 20px;
             box-shadow: 0px 4px 10px rgba(0,0,0,0.1);
-            text-align: center;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: background-color 0.3s;
         }
 
-        nav button {
+        .nav-links button, .btn-tema {
             background-color: transparent;
-            color: #aeb6bf;
+            color: var(--text-nav);
             border: 2px solid transparent;
-            padding: 10px 20px;
+            padding: 10px 15px;
             margin: 0 5px;
-            width: auto; 
-            display: inline-block;
             transition: all 0.3s;
+            cursor: pointer;
+            font-weight: bold;
         }
 
-        nav button:hover {
-            color: white;
-            background-color: rgba(255,255,255,0.1);
-        }
-
-        nav button.menu-activo {
-            color: white;
-            border-bottom: 2px solid #3498db;
-            background-color: transparent;
-        }
+        .nav-links button:hover, .btn-tema:hover { color: var(--text-nav-hover); background-color: rgba(255,255,255,0.1); border-radius: 5px;}
+        .nav-links button.menu-activo { color: var(--text-nav-hover); border-bottom: 2px solid #3498db; border-radius: 0;}
 
         /* ========================================== */
         /* LAYOUT PRINCIPAL                           */
         /* ========================================== */
         .contenedor {
-            background-color: white;
+            background-color: var(--bg-card);
             max-width: 700px;
             margin: 0 auto; 
             padding: 25px;
             border-radius: 12px;
             box-shadow: 0px 8px 16px rgba(0,0,0,0.1);
+            transition: background-color 0.3s;
         }
 
-        h2, h3 { text-align: center; color: #2c3e50; }
+        h2, h3 { text-align: center; color: var(--text-main); }
 
-        .panel-control {
-            background-color: #f8f9fa;
-            border: 1px solid #e9ecef;
-            padding: 15px;
-            border-radius: 8px;
-            margin-bottom: 20px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
+        .panel-control { background-color: var(--bg-panel); border: 1px solid var(--border-color); padding: 15px; border-radius: 8px; margin-bottom: 20px; display: flex; flex-direction: column; gap: 10px; transition: background-color 0.3s, border-color 0.3s;}
+        .fila-control { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 
-        .fila-control {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .tarjetas-resumen {
-            display: flex;
-            justify-content: space-between;
-            gap: 10px;
-            margin-bottom: 25px;
-        }
-
-        .tarjeta {
-            flex: 1;
-            background-color: #f8f9fa;
-            padding: 15px 10px;
-            border-radius: 8px;
-            text-align: center;
-            border-left: 5px solid #ccc;
-        }
-
+        .tarjetas-resumen { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 25px; flex-wrap: wrap; }
+        .tarjeta { flex: 1; min-width: 150px; background-color: var(--bg-panel); padding: 15px 10px; border-radius: 8px; text-align: center; border-left: 5px solid #ccc; transition: background-color 0.3s;}
         .tarjeta-ingreso { border-color: #28a745; }
         .tarjeta-gasto { border-color: #dc3545; }
         .tarjeta-saldo { border-color: #007bff; }
-
-        .tarjeta span {
-            display: block;
-            font-size: 20px;
-            font-weight: bold;
-            margin-top: 5px;
-        }
+        .tarjeta span { display: block; font-size: 20px; font-weight: bold; margin-top: 5px; color: var(--text-main);}
 
         /* ========================================== */
         /* ELEMENTOS DE FORMULARIO                    */
         /* ========================================== */
-        input, select {
-            width: 100%;
-            padding: 10px;
-            margin-bottom: 10px;
-            border: 1px solid #ced4da;
-            border-radius: 5px;
-            box-sizing: border-box; 
+        input, select { 
+            width: 100%; padding: 10px; margin-bottom: 10px; 
+            border: 1px solid var(--border-input); border-radius: 5px; box-sizing: border-box; 
+            background-color: var(--bg-input); color: var(--text-input);
+            transition: background-color 0.3s, color 0.3s, border-color 0.3s;
         }
 
-        button {
-            background-color: #3498db;
-            color: white;
-            border: none;
-            padding: 12px;
-            width: 100%;
-            border-radius: 5px;
-            cursor: pointer;
-            font-weight: bold;
-            transition: background-color 0.2s;
-        }
-
+        button { background-color: #3498db; color: white; border: none; padding: 12px; width: 100%; border-radius: 5px; cursor: pointer; font-weight: bold; transition: background-color 0.2s; box-sizing: border-box;}
         button:hover { background-color: #2980b9; }
-        button:disabled { background-color: #6c757d; cursor: not-allowed; transform: none; box-shadow: none; }
+        button:disabled { background-color: #6c757d !important; cursor: not-allowed; }
         
-        .btn-verde { background-color: #28a745; margin-top: 5px;}
+        .btn-verde { background-color: #28a745; }
         .btn-verde:hover { background-color: #218838; }
         .btn-rojo { background-color: #dc3545; padding: 5px 10px; width: auto; font-size: 12px;}
         .btn-rojo:hover { background-color: #c82333; }
         .btn-gris { background-color: #6c757d; }
         .btn-gris:hover { background-color: #5a6268; }
+        .btn-outline-rojo { background-color: transparent; color: #ff6b6b; border: 1px solid #ff6b6b; padding: 8px 15px; width: auto; }
+        .btn-outline-rojo:hover { background-color: rgba(255, 107, 107, 0.1); }
 
-        .mensaje-error {
-            color: #dc3545;
-            font-size: 14px;
-            text-align: center;
-            margin-top: 5px;
-            font-weight: bold;
-            min-height: 20px;
-        }
+        .mensaje-error { color: #dc3545; font-size: 14px; text-align: center; margin-top: 5px; font-weight: bold; min-height: 20px; }
+        .mensaje-exito { color: #28a745; font-size: 14px; text-align: center; margin-top: 5px; font-weight: bold; min-height: 20px; }
 
         .fila-gasto { display: flex; gap: 10px; margin-bottom: 10px; }
         .fila-gasto select { margin-bottom: 0; }
-        #nueva-categoria-input { display: none; }
-
+        
         /* ========================================== */
         /* TABLAS Y GRÁFICOS                          */
         /* ========================================== */
-        table {
-            width: 100%;
-            margin-top: 15px;
-            border-collapse: collapse;
-        }
-        
-        th, td { border-bottom: 1px solid #ddd; padding: 10px; text-align: left; }
-        th { background-color: #f8f9fa; }
-
-        .contenedor-grafico {
-            margin-top: 30px;
-            padding-top: 20px;
-            border-top: 2px solid #eee;
-            height: 300px;
-            display: flex;
-            justify-content: center;
-        }
-        
-        .contenedor-grafico-historial {
-            height: 400px;
-            margin-top: 20px;
-        }
+        table { width: 100%; margin-top: 15px; border-collapse: collapse; }
+        th, td { border-bottom: 1px solid var(--border-color); padding: 10px; text-align: left; }
+        th { background-color: var(--table-header); transition: background-color 0.3s; }
+        .contenedor-grafico { margin-top: 30px; padding-top: 20px; border-top: 2px solid var(--border-color); height: 300px; display: flex; justify-content: center; transition: border-color 0.3s;}
+        .contenedor-grafico-historial { height: 400px; margin-top: 20px; }
     </style>
-
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels"></script>
 </head>
 <body>
 
     <div id="vista-bienvenida" class="vista activa">
-        <h1>Bienvenido a tu gestor de gastos</h1>
-        <p>Administrá tus finanzas mensuales de forma inteligente y profesional.</p>
+        <h1>Gestor financiero</h1>
+        <p>Administrá tus finanzas de forma segura en la nube.</p>
         
         <div class="formulario-login">
-            <input type="email" id="login-email" placeholder="Correo electrónico">
-            <input type="password" id="login-password" placeholder="Contraseña">
+            <input type="email" id="login-email" placeholder="Correo electrónico" onkeypress="verificarEnter(event)">
+            <input type="password" id="login-password" placeholder="Contraseña" onkeypress="verificarEnter(event)">
             
-            <button class="btn-entrar" id="btn-login" onclick="simularLogin()">Ingresar al sistema</button>
-            <div id="login-error" class="mensaje-error" style="color: #ffcccc; margin-top: 10px; font-weight: normal; min-height: 20px;"></div>
+            <div class="opciones-login">
+                <input type="checkbox" id="recordar-usuario" checked>
+                <label for="recordar-usuario">Mantener sesión iniciada</label>
+            </div>
+            
+            <small class="texto-ayuda">* Para crear una cuenta nueva, la contraseña debe tener al menos 6 caracteres.</small>
+            
+            <div class="botones-login">
+                <button class="btn-verde" id="btn-login" onclick="iniciarSesion()">Iniciar Sesión</button>
+                <button class="btn-gris" id="btn-registro" onclick="crearCuenta()">Crear cuenta nueva</button>
+            </div>
+            <div id="login-error" class="mensaje-error" style="color: #ffcccc; margin-top: 15px; font-weight: normal; text-align: center;"></div>
         </div>
     </div>
 
-    <nav id="barra-navegacion">
-        <button id="btn-nav-carga" class="menu-activo" onclick="cambiarVista('vista-carga')">Cargar nuevos gastos</button>
-        <button id="btn-nav-historial" onclick="cambiarVista('vista-historial')">Historial de mis gastos</button>
+    <nav id="barra-navegacion" style="display: none;">
+        <div class="nav-links">
+            <button id="btn-nav-carga" class="menu-activo" onclick="cambiarVista('vista-carga')">Cargar gastos</button>
+            <button id="btn-nav-historial" onclick="cambiarVista('vista-historial')">Historial</button>
+        </div>
+        <div style="display: flex; gap: 10px;">
+            <button class="btn-tema" onclick="alternarTema()">🌓 Tema</button>
+            <button class="btn-outline-rojo" onclick="cerrarSesion()">Salir</button>
+        </div>
     </nav>
 
     <div id="vista-carga" class="vista">
@@ -271,30 +245,23 @@
                 
                 <div class="panel-control">
                     <div class="fila-control">
-                        <label style="font-weight: bold; width: 40%;">Seleccionar mes:</label>
-                        <input type="month" id="selector-mes" onchange="cambiarMes()" style="margin-bottom: 0;">
+                        <label style="font-weight: bold; width: auto;">Mes actual:</label>
+                        <input type="month" id="selector-mes" onchange="cambiarMes()" style="margin-bottom: 0; width: auto; flex-grow: 1;">
+                        <button class="btn-gris" onclick="exportarExcel()" style="width: auto; padding: 10px;">📥 Descargar Excel</button>
                     </div>
-                    <hr style="width: 100%; border: 0.5px solid #eee;">
+                    <hr style="width: 100%; border: 0.5px solid var(--border-color); margin: 0;">
                     <div class="fila-control">
-                        <input type="number" id="input-ingreso" placeholder="Ingreso total (Ej. 1500000)" style="margin-bottom: 0;">
-                        <button onclick="fijarIngreso()" style="width: 40%; background-color: #2c3e50;">Guardar sueldo</button>
+                        <input type="number" id="input-ingreso" placeholder="Ingreso total (Ej. 1500000)" style="margin-bottom: 0; flex-grow: 1;">
+                        <button onclick="fijarIngreso()" style="width: 150px; background-color: #2c3e50;">Guardar sueldo</button>
                     </div>
                     <div id="error-superior" class="mensaje-error"></div>
+                    <div id="exito-superior" class="mensaje-exito"></div>
                 </div>
 
                 <div class="tarjetas-resumen">
-                    <div class="tarjeta tarjeta-ingreso">
-                        Ingresos
-                        <span id="lbl-ingreso">$0</span>
-                    </div>
-                    <div class="tarjeta tarjeta-gasto">
-                        Gastos
-                        <span id="lbl-gastos">$0</span>
-                    </div>
-                    <div class="tarjeta tarjeta-saldo">
-                        Saldo restante
-                        <span id="lbl-saldo">$0</span>
-                    </div>
+                    <div class="tarjeta tarjeta-ingreso">Ingresos<span id="lbl-ingreso">$0</span></div>
+                    <div class="tarjeta tarjeta-gasto">Gastos<span id="lbl-gastos">$0</span></div>
+                    <div class="tarjeta tarjeta-saldo">Saldo restante<span id="lbl-saldo">$0</span></div>
                 </div>
 
                 <h3>Registrar nuevo gasto</h3>
@@ -303,11 +270,7 @@
                 
                 <div class="fila-gasto">
                     <select id="categoria" onchange="verificarNuevaCategoria()">
-                        <option value="Supermercado">Supermercado</option>
-                        <option value="Transporte">Transporte</option>
-                        <option value="Gastos del hogar">Gastos del hogar</option>
-                        <option value="Ocio">Ocio</option>
-                        <option value="nueva_cat" style="font-weight: bold; color: #007bff;">+ Agregar categoría...</option>
+                        <!-- Se llena desde JS -->
                     </select>
                 </div>
                 
@@ -319,24 +282,15 @@
                     </div>
                 </div>
 
-                <button class="btn-verde" id="btn-agregar-gasto" onclick="registrarGasto()">Agregar gasto al mes actual</button>
+                <button class="btn-verde" id="btn-agregar-gasto" onclick="registrarGasto()">Agregar gasto</button>
                 <div id="error-gasto" class="mensaje-error"></div>
 
                 <table>
-                    <thead>
-                        <tr>
-                            <th>Descripción</th>
-                            <th>Categoría</th>
-                            <th>Monto</th>
-                            <th>Acción</th>
-                        </tr>
-                    </thead>
+                    <thead><tr><th>Descripción</th><th>Categoría</th><th>Monto</th><th>Acción</th></tr></thead>
                     <tbody id="tablaCuerpo"></tbody>
                 </table>
 
-                <div class="contenedor-grafico">
-                    <canvas id="graficoGastos"></canvas>
-                </div>
+                <div class="contenedor-grafico"><canvas id="graficoGastos"></canvas></div>
             </div>
         </div>
     </div>
@@ -344,20 +298,45 @@
     <div id="vista-historial" class="vista">
         <div class="contenedor-app">
             <div class="contenedor" style="max-width: 800px;">
-                <h2>Historial de mis gastos</h2>
-                <p style="text-align: center; color: #666;">Comparativa de categorías a lo largo de los meses.</p>
+                <h2>Historial y Tendencias</h2>
                 
-                <div class="contenedor-grafico-historial">
-                    <canvas id="graficoHistorial"></canvas>
+                <!-- NUEVO FILTRO INTELIGENTE -->
+                <div class="panel-control" style="margin-bottom: 20px;">
+                    <div class="fila-control">
+                        <label style="font-weight: bold;">Filtrar análisis por categoría:</label>
+                        <select id="filtro-historial" onchange="actualizarGraficoHistorial()" style="margin-bottom: 0; width: 60%;">
+                            <!-- Se llena desde JS -->
+                        </select>
+                    </div>
                 </div>
+
+                <div class="contenedor-grafico-historial"><canvas id="graficoHistorial"></canvas></div>
             </div>
         </div>
     </div>
 
     <script>
         // ==========================================
-        // ESTADO GLOBAL
+        // 1. CONFIGURACIÓN DE FIREBASE
         // ==========================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyA3txfb2LKFlVIUh-Piqz2c6_gJeV2laqg",
+            authDomain: "mi-gestor-gastos-e4ff7.firebaseapp.com",
+            databaseURL: "https://mi-gestor-gastos-e4ff7-default-rtdb.firebaseio.com",
+            projectId: "mi-gestor-gastos-e4ff7",
+            storageBucket: "mi-gestor-gastos-e4ff7.firebasestorage.app",
+            messagingSenderId: "806962363966",
+            appId: "1:806962363966:web:66c36fce95d8174acf1b6f"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        // ==========================================
+        // 2. ESTADO GLOBAL DE LA APLICACIÓN
+        // ==========================================
+        let usuarioLogueado = null;
         let baseDeDatos = {};
         let mesActual = ""; 
         let graficoDona; 
@@ -365,77 +344,160 @@
 
         let categoriasMaestras = ["Supermercado", "Transporte", "Gastos del hogar", "Ocio"];
         let coloresCategorias = {
-            "Supermercado": '#FF6384',
-            "Transporte": '#36A2EB',
-            "Gastos del hogar": '#FFCE56',
-            "Ocio": '#4BC0C0'
+            "Supermercado": '#FF6384', "Transporte": '#36A2EB', "Gastos del hogar": '#FFCE56', "Ocio": '#4BC0C0'
         };
 
         // ==========================================
-        // INICIALIZACIÓN
+        // INICIALIZACIÓN DE TEMA
         // ==========================================
         window.onload = function() {
-            Chart.register(ChartDataLabels);
-            
-            let hoy = new Date();
-            let año = hoy.getFullYear();
-            let mes = (hoy.getMonth() + 1).toString().padStart(2, '0'); 
-            mesActual = año + "-" + mes; 
-            
-            document.getElementById("selector-mes").value = mesActual;
+            // Revisar si el usuario tenía el modo oscuro prendido
+            if(localStorage.getItem('tema') === 'oscuro') {
+                document.body.classList.add('dark-mode');
+                Chart.defaults.color = '#e0e0e0'; // Letras blancas para gráficos
+            } else {
+                Chart.defaults.color = '#333333'; // Letras oscuras para gráficos
+            }
+        };
 
-            cargarDatosDePrueba(hoy);
-            prepararMes(mesActual);
-            inicializarGraficoDona();
-            inicializarGraficoBarras();
+        function alternarTema() {
+            document.body.classList.toggle('dark-mode');
+            let esOscuro = document.body.classList.contains('dark-mode');
+            
+            // Guardamos la preferencia en el navegador
+            localStorage.setItem('tema', esOscuro ? 'oscuro' : 'claro');
+            
+            // Actualizamos el color de los textos de los gráficos
+            let colorTexto = esOscuro ? '#e0e0e0' : '#333333';
+            Chart.defaults.color = colorTexto;
+            
+            if (graficoDona) graficoDona.update();
+            if (graficoBarras) {
+                graficoBarras.options.scales.x.ticks.color = colorTexto;
+                graficoBarras.options.scales.y.ticks.color = colorTexto;
+                graficoBarras.update();
+            }
         }
 
         // ==========================================
-        // MÓDULO DE AUTENTICACIÓN (Simulado)
+        // 3. AUTENTICACIÓN (LOGIN Y REGISTRO)
         // ==========================================
-        function simularLogin() {
+        function verificarEnter(event) { if (event.key === "Enter") iniciarSesion(); }
+
+        async function configurarPersistencia() {
+            const recordar = document.getElementById("recordar-usuario").checked;
+            const tipoPersistencia = recordar ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION;
+            await auth.setPersistence(tipoPersistencia);
+        }
+
+        async function iniciarSesion() {
             let email = document.getElementById("login-email").value;
             let pass = document.getElementById("login-password").value;
-            let errorLogin = document.getElementById("login-error");
-            let btnLogin = document.getElementById("btn-login");
-
-            if (email === "" || pass === "") {
-                errorLogin.innerText = "Por favor, completá tu correo y contraseña.";
-                return;
+            let err = document.getElementById("login-error");
+            
+            if (!email || !pass) { err.innerText = "Completá todos los datos."; return; }
+            err.innerText = "Conectando al servidor...";
+            
+            try {
+                await configurarPersistencia();
+                await auth.signInWithEmailAndPassword(email, pass);
+            } catch (error) {
+                err.innerText = "Credenciales incorrectas o usuario inexistente.";
             }
+        }
 
-            errorLogin.innerText = "";
-            let textoOriginal = btnLogin.innerText;
-            btnLogin.innerText = "Cargando...";
-            btnLogin.disabled = true;
+        async function crearCuenta() {
+            let email = document.getElementById("login-email").value;
+            let pass = document.getElementById("login-password").value;
+            let err = document.getElementById("login-error");
+            
+            if (!email || !pass) { err.innerText = "Completá todos los datos."; return; }
+            if (pass.length < 6) { err.innerText = "La contraseña debe tener mínimo 6 caracteres."; return; }
+            
+            err.innerText = "Creando base de datos privada...";
+            
+            try {
+                await configurarPersistencia(); 
+                await auth.createUserWithEmailAndPassword(email, pass);
+            } catch (error) {
+                err.innerText = "Error: El correo ya existe o es inválido.";
+            }
+        }
 
-            setTimeout(() => {
+        function cerrarSesion() { auth.signOut(); }
+
+        // ==========================================
+        // 4. VIGILANTE DE SESIÓN Y CARGA DE DATOS
+        // ==========================================
+        auth.onAuthStateChanged(async (user) => {
+            if (user) {
+                usuarioLogueado = user;
+                const docRef = db.collection("usuarios").doc(user.uid);
+                const docSnap = await docRef.get();
+
+                if (docSnap.exists) {
+                    let data = docSnap.data();
+                    baseDeDatos = data.baseDeDatos || {};
+                    categoriasMaestras = data.categoriasMaestras || ["Supermercado", "Transporte", "Gastos del hogar", "Ocio"];
+                    coloresCategorias = data.coloresCategorias || { "Supermercado": '#FF6384', "Transporte": '#36A2EB', "Gastos del hogar": '#FFCE56', "Ocio": '#4BC0C0' };
+                } else {
+                    baseDeDatos = {};
+                    await guardarEnNube();
+                }
+
+                let hoy = new Date();
+                mesActual = hoy.getFullYear() + "-" + (hoy.getMonth() + 1).toString().padStart(2, '0');
+                document.getElementById("selector-mes").value = mesActual;
+                
+                actualizarSelectCategorias();
+                prepararMes(mesActual);
+                
+                if(!graficoDona) {
+                    inicializarGraficoDona();
+                    inicializarGraficoBarras();
+                } else {
+                    actualizarEstructuraGraficos();
+                }
+
                 document.getElementById("login-email").value = "";
                 document.getElementById("login-password").value = "";
-                btnLogin.innerText = textoOriginal;
-                btnLogin.disabled = false;
-                
+                document.getElementById("login-error").innerText = "";
                 cambiarVista('vista-carga');
-            }, 1000); 
+                renderizarTodo();
+
+            } else {
+                usuarioLogueado = null;
+                baseDeDatos = {}; 
+                cambiarVista('vista-bienvenida');
+            }
+        });
+
+        // ==========================================
+        // 5. CONEXIÓN CON LA NUBE (GUARDADO)
+        // ==========================================
+        async function guardarEnNube() {
+            if (!usuarioLogueado) return;
+            await db.collection("usuarios").doc(usuarioLogueado.uid).set({
+                baseDeDatos: baseDeDatos,
+                categoriasMaestras: categoriasMaestras,
+                coloresCategorias: coloresCategorias
+            });
         }
 
         // ==========================================
-        // CONTROL DE VISTAS Y NAVEGACIÓN
+        // 6. LÓGICA DEL GESTOR
         // ==========================================
         function cambiarVista(idVistaObjetivo) {
             let vistas = document.getElementsByClassName("vista");
-            for (let i = 0; i < vistas.length; i++) {
-                vistas[i].classList.remove("activa");
-            }
-
+            for (let i = 0; i < vistas.length; i++) { vistas[i].classList.remove("activa"); }
+            
             document.getElementById(idVistaObjetivo).classList.add("activa");
             window.scrollTo(0, 0);
 
             if (idVistaObjetivo === 'vista-bienvenida') {
                 document.getElementById('barra-navegacion').style.display = 'none';
             } else {
-                document.getElementById('barra-navegacion').style.display = 'block';
-                
+                document.getElementById('barra-navegacion').style.display = 'flex';
                 document.getElementById('btn-nav-carga').classList.remove('menu-activo');
                 document.getElementById('btn-nav-historial').classList.remove('menu-activo');
                 
@@ -449,86 +511,8 @@
             }
         }
 
-        // ==========================================
-        // GESTIÓN DE CATEGORÍAS
-        // ==========================================
-        function verificarNuevaCategoria() {
-            let select = document.getElementById("categoria");
-            let divNueva = document.getElementById("contenedor-nueva-categoria");
-            let btnAgregar = document.getElementById("btn-agregar-gasto");
-
-            if (select.value === "nueva_cat") {
-                divNueva.style.display = "block";
-                btnAgregar.disabled = true; 
-                document.getElementById("input-nueva-categoria").focus();
-            } else {
-                divNueva.style.display = "none";
-                btnAgregar.disabled = false;
-            }
-        }
-
-        function cancelarNuevaCategoria() {
-            let select = document.getElementById("categoria");
-            document.getElementById("contenedor-nueva-categoria").style.display = "none";
-            document.getElementById("input-nueva-categoria").value = "";
-            document.getElementById("btn-agregar-gasto").disabled = false;
-            select.selectedIndex = 0; 
-        }
-
-        function generarColorAleatorio() {
-            let letras = '0123456789ABCDEF';
-            let color = '#';
-            for (let i = 0; i < 6; i++) {
-                color += letras[Math.floor(Math.random() * 16)];
-            }
-            return color;
-        }
-
-        function guardarNuevaCategoria() {
-            let inputCat = document.getElementById("input-nueva-categoria");
-            let nombreCat = inputCat.value.trim();
-            let errorText = document.getElementById("error-gasto");
-
-            if (nombreCat.length > 0) {
-                nombreCat = nombreCat.charAt(0).toUpperCase() + nombreCat.slice(1).toLowerCase();
-            }
-
-            if (nombreCat === "") {
-                errorText.innerText = "El nombre de la categoría no puede estar vacío.";
-                return;
-            }
-
-            if (categoriasMaestras.includes(nombreCat)) {
-                 errorText.innerText = "Esta categoría ya existe.";
-                 return;
-            }
-
-            errorText.innerText = "";
-            categoriasMaestras.push(nombreCat);
-            coloresCategorias[nombreCat] = generarColorAleatorio();
-
-            let select = document.getElementById("categoria");
-            let nuevaOpcion = document.createElement("option");
-            nuevaOpcion.value = nombreCat;
-            nuevaOpcion.text = nombreCat;
-            
-            select.insertBefore(nuevaOpcion, select.options[select.options.length - 1]);
-
-            inputCat.value = "";
-            document.getElementById("contenedor-nueva-categoria").style.display = "none";
-            document.getElementById("btn-agregar-gasto").disabled = false;
-            select.value = nombreCat;
-            
-            actualizarEstructuraGraficos();
-        }
-
-        // ==========================================
-        // CONTROLADORES DE DATOS (CRUD)
-        // ==========================================
         function prepararMes(mes) {
-            if (baseDeDatos[mes] == undefined) {
-                baseDeDatos[mes] = { ingreso: 0, gastos: [] };
-            }
+            if (baseDeDatos[mes] == undefined) baseDeDatos[mes] = { ingreso: 0, gastos: [] };
         }
 
         function cambiarMes() {
@@ -537,58 +521,134 @@
             renderizarTodo();
         }
 
-        function fijarIngreso() {
+        async function fijarIngreso() {
             let valor = document.getElementById("input-ingreso").value;
             let errorText = document.getElementById("error-superior");
+            let exitoText = document.getElementById("exito-superior");
             
-            if (valor === "" || valor <= 0) {
-                errorText.innerText = "Por favor, ingresá un monto válido.";
-                return;
-            }
-            errorText.innerText = "";
+            if (valor === "" || valor <= 0) { errorText.innerText = "Monto inválido."; exitoText.innerText = ""; return; }
+            errorText.innerText = ""; exitoText.innerText = "Ingreso actualizado";
+            
             baseDeDatos[mesActual].ingreso = parseFloat(valor);
             document.getElementById("input-ingreso").value = "";
-            renderizarTodo(); 
+            renderizarTodo(); await guardarEnNube();
+            setTimeout(() => { exitoText.innerText = ""; }, 3000);
         }
 
-        function registrarGasto() {
+        async function registrarGasto() {
             let desc = document.getElementById("descripcion").value;
             let monto = document.getElementById("monto").value;
             let cat = document.getElementById("categoria").value;
             let errorText = document.getElementById("error-gasto");
 
-            if (cat === "nueva_cat") {
-                errorText.innerText = "Por favor, guardá la nueva categoría o elegí una existente.";
-                return;
-            }
-
-            if (desc === "" || monto === "") {
-                errorText.innerText = "Completá la descripción y el monto.";
-                return; 
-            }
+            if (cat === "nueva_cat") { errorText.innerText = "Elegí una categoría."; return; }
+            if (desc === "" || monto === "") { errorText.innerText = "Completá los campos."; return; }
             errorText.innerText = "";
 
-            let nuevoGasto = {
-                id: Date.now(), 
-                descripcion: desc,
-                monto: parseFloat(monto),
-                categoria: cat
-            };
+            baseDeDatos[mesActual].gastos.push({ id: Date.now(), descripcion: desc, monto: parseFloat(monto), categoria: cat });
 
-            baseDeDatos[mesActual].gastos.push(nuevoGasto);
-
-            document.getElementById("descripcion").value = "";
-            document.getElementById("monto").value = "";
-            renderizarTodo();
+            document.getElementById("descripcion").value = ""; document.getElementById("monto").value = "";
+            renderizarTodo(); await guardarEnNube(); 
         }
 
-        function eliminarGasto(idDelGasto) {
-            baseDeDatos[mesActual].gastos = baseDeDatos[mesActual].gastos.filter(gasto => gasto.id !== idDelGasto);
-            renderizarTodo();
+        async function eliminarGasto(id) {
+            baseDeDatos[mesActual].gastos = baseDeDatos[mesActual].gastos.filter(gasto => gasto.id !== id);
+            renderizarTodo(); await guardarEnNube(); 
+        }
+
+        function exportarExcel() {
+            let datosMes = baseDeDatos[mesActual].gastos;
+            let msgError = document.getElementById("error-superior");
+            let msgExito = document.getElementById("exito-superior");
+
+            if (datosMes.length === 0) { 
+                msgExito.innerText = ""; msgError.innerText = "No hay gastos para exportar."; 
+                setTimeout(() => { msgError.innerText = ""; }, 3000); return; 
+            }
+
+            let contenidoCSV = "Fecha de carga,Descripcion,Categoria,Monto\n";
+            datosMes.forEach(gasto => {
+                let fecha = new Date(gasto.id).toLocaleDateString('es-AR');
+                contenidoCSV += `${fecha},"${gasto.descripcion}","${gasto.categoria}",${gasto.monto}\n`;
+            });
+
+            let blob = new Blob([contenidoCSV], { type: 'text/csv;charset=utf-8;' });
+            let url = URL.createObjectURL(blob);
+            let linkDescarga = document.createElement("a");
+            
+            linkDescarga.setAttribute("href", url); linkDescarga.setAttribute("download", `Gastos_${mesActual}.csv`);
+            linkDescarga.style.visibility = 'hidden';
+            
+            document.body.appendChild(linkDescarga); linkDescarga.click(); document.body.removeChild(linkDescarga);
+            
+            msgError.innerText = ""; msgExito.innerText = "¡Excel generado!";
+            setTimeout(() => { msgExito.innerText = ""; }, 3000);
         }
 
         // ==========================================
-        // MOTOR DE RENDERIZADO (UI Update)
+        // 8. GESTIÓN DINÁMICA DE CATEGORÍAS
+        // ==========================================
+        function actualizarSelectCategorias() {
+            // Actualiza el select de carga
+            let selectCarga = document.getElementById("categoria");
+            selectCarga.innerHTML = "";
+            categoriasMaestras.forEach(cat => { selectCarga.innerHTML += `<option value="${cat}">${cat}</option>`; });
+            selectCarga.innerHTML += `<option value="nueva_cat" style="font-weight: bold; color: #007bff;">+ Agregar categoría...</option>`;
+
+            // Actualiza el select de filtros en el historial
+            let selectFiltro = document.getElementById("filtro-historial");
+            if(selectFiltro) {
+                // Guardar la selección actual para no perderla al actualizar
+                let valorActual = selectFiltro.value; 
+                selectFiltro.innerHTML = `<option value="todas">Todas las categorías (Vista general)</option>`;
+                categoriasMaestras.forEach(cat => { selectFiltro.innerHTML += `<option value="${cat}">Analizar solo: ${cat}</option>`; });
+                // Restaurar la selección si existe, sino queda en 'todas'
+                if(valorActual && valorActual !== "") selectFiltro.value = valorActual;
+            }
+        }
+
+        function verificarNuevaCategoria() {
+            let select = document.getElementById("categoria");
+            let divNueva = document.getElementById("contenedor-nueva-categoria");
+            let btnAgregar = document.getElementById("btn-agregar-gasto");
+            if (select.value === "nueva_cat") {
+                divNueva.style.display = "block"; btnAgregar.disabled = true; document.getElementById("input-nueva-categoria").focus();
+            } else {
+                divNueva.style.display = "none"; btnAgregar.disabled = false;
+            }
+        }
+
+        function cancelarNuevaCategoria() {
+            document.getElementById("contenedor-nueva-categoria").style.display = "none";
+            document.getElementById("input-nueva-categoria").value = "";
+            document.getElementById("btn-agregar-gasto").disabled = false;
+            document.getElementById("categoria").selectedIndex = 0; 
+        }
+
+        async function guardarNuevaCategoria() {
+            let inputCat = document.getElementById("input-nueva-categoria");
+            let nombreCat = inputCat.value.trim();
+            let errorText = document.getElementById("error-gasto");
+
+            if (nombreCat.length > 0) nombreCat = nombreCat.charAt(0).toUpperCase() + nombreCat.slice(1).toLowerCase();
+            if (nombreCat === "") { errorText.innerText = "No puede estar vacío."; return; }
+            if (categoriasMaestras.includes(nombreCat)) { errorText.innerText = "Ya existe."; return; }
+
+            errorText.innerText = ""; categoriasMaestras.push(nombreCat);
+            
+            let letras = '0123456789ABCDEF'; let color = '#';
+            for (let i = 0; i < 6; i++) { color += letras[Math.floor(Math.random() * 16)]; }
+            coloresCategorias[nombreCat] = color;
+
+            actualizarSelectCategorias(); document.getElementById("categoria").value = nombreCat;
+            inputCat.value = ""; document.getElementById("contenedor-nueva-categoria").style.display = "none";
+            document.getElementById("btn-agregar-gasto").disabled = false;
+            
+            actualizarEstructuraGraficos(); await guardarEnNube(); 
+        }
+
+        // ==========================================
+        // 9. RENDERIZADO VISUAL Y GRÁFICOS
         // ==========================================
         function renderizarTodo() {
             let datosDelMes = baseDeDatos[mesActual];
@@ -596,11 +656,8 @@
             categoriasMaestras.forEach(cat => totalesPorCategoria[cat] = 0);
             
             let totalGastado = 0;
-
             datosDelMes.gastos.forEach(gasto => {
-                if(totalesPorCategoria[gasto.categoria] !== undefined){
-                    totalesPorCategoria[gasto.categoria] += gasto.monto;
-                }
+                if(totalesPorCategoria[gasto.categoria] !== undefined) totalesPorCategoria[gasto.categoria] += gasto.monto;
                 totalGastado += gasto.monto;
             });
 
@@ -608,37 +665,18 @@
             document.getElementById("lbl-ingreso").innerText = "$" + datosDelMes.ingreso;
             document.getElementById("lbl-gastos").innerText = "$" + totalGastado;
             document.getElementById("lbl-saldo").innerText = "$" + saldoRestante;
-
-            if (saldoRestante < 0) {
-                document.getElementById("lbl-saldo").style.color = "#dc3545"; 
-            } else {
-                document.getElementById("lbl-saldo").style.color = "#28a745"; 
-            }
+            document.getElementById("lbl-saldo").style.color = (saldoRestante < 0) ? "#dc3545" : "#28a745"; 
 
             let tabla = document.getElementById("tablaCuerpo");
             tabla.innerHTML = ""; 
-            
             datosDelMes.gastos.forEach(gasto => {
-                tabla.innerHTML += `
-                    <tr>
-                        <td>${gasto.descripcion}</td>
-                        <td>${gasto.categoria}</td>
-                        <td>$${gasto.monto}</td>
-                        <td><button class="btn-rojo" onclick="eliminarGasto(${gasto.id})">Borrar</button></td>
-                    </tr>
-                `;
+                tabla.innerHTML += `<tr><td>${gasto.descripcion}</td><td>${gasto.categoria}</td><td>$${gasto.monto}</td><td><button class="btn-rojo" onclick="eliminarGasto(${gasto.id})">Borrar</button></td></tr>`;
             });
 
-            let datosDona = [];
-            let coloresDona = [];
-            let etiquetasDona = [];
-
+            let datosDona = [], coloresDona = [], etiquetasDona = [];
             categoriasMaestras.forEach(cat => {
-                let monto = totalesPorCategoria[cat] || 0;
-                if (monto > 0) {
-                    datosDona.push(monto);
-                    coloresDona.push(coloresCategorias[cat]);
-                    etiquetasDona.push(cat);
+                if (totalesPorCategoria[cat] > 0) {
+                    datosDona.push(totalesPorCategoria[cat]); coloresDona.push(coloresCategorias[cat]); etiquetasDona.push(cat);
                 }
             });
 
@@ -647,128 +685,68 @@
                 graficoDona.data.datasets[0].data = Array(categoriasMaestras.length).fill(0);
                 graficoDona.data.datasets[0].backgroundColor = categoriasMaestras.map(cat => coloresCategorias[cat]);
             } else {
-                graficoDona.data.labels = etiquetasDona;
-                graficoDona.data.datasets[0].data = datosDona;
+                graficoDona.data.labels = etiquetasDona; graficoDona.data.datasets[0].data = datosDona;
                 graficoDona.data.datasets[0].backgroundColor = coloresDona;
             }
-
             graficoDona.update();
         }
 
-        // ==========================================
-        // CONFIGURACIÓN E INSTANCIACIÓN DE GRÁFICOS
-        // ==========================================
         function inicializarGraficoDona() {
+            Chart.register(ChartDataLabels);
             const lienzo = document.getElementById('graficoGastos').getContext('2d');
-            let coloresIniciales = categoriasMaestras.map(cat => coloresCategorias[cat]);
-            let datosIniciales = Array(categoriasMaestras.length).fill(0);
-
             graficoDona = new Chart(lienzo, {
                 type: 'doughnut', 
-                data: {
-                    labels: categoriasMaestras,
-                    datasets: [{
-                        data: datosIniciales,
-                        backgroundColor: coloresIniciales 
-                    }]
-                },
-                options: {
-                    responsive: true, maintainAspectRatio: false,
-                    plugins: {
-                        datalabels: {
-                            color: '#ffffff', font: { weight: 'bold', size: 14 },
-                            formatter: (value, context) => {
-                                if (value === 0) return '';
-                                let datos = context.chart.data.datasets[0].data;
-                                let total = datos.reduce((a, b) => a + b, 0); 
-                                return Math.round((value / total) * 100) + '%';
-                            }
-                        }
-                    }
-                }
+                data: { labels: categoriasMaestras, datasets: [{ data: Array(categoriasMaestras.length).fill(0), backgroundColor: categoriasMaestras.map(c => coloresCategorias[c]) }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { datalabels: { color: '#ffffff', font: { weight: 'bold', size: 14 }, formatter: (v, c) => (v === 0) ? '' : Math.round((v / c.chart.data.datasets[0].data.reduce((a, b) => a + b, 0)) * 100) + '%' } } }
             });
         }
 
         function inicializarGraficoBarras() {
             const lienzo = document.getElementById('graficoHistorial').getContext('2d');
-            let datasetsIniciales = categoriasMaestras.map(cat => {
-                return { label: cat, backgroundColor: coloresCategorias[cat], data: [] }
-            });
-
             graficoBarras = new Chart(lienzo, {
                 type: 'bar', 
-                data: { labels: [], datasets: datasetsIniciales },
-                options: {
-                    responsive: true, maintainAspectRatio: false,
-                    plugins: { datalabels: { display: false } },
-                    scales: { y: { beginAtZero: true } }
-                }
+                data: { labels: [], datasets: [] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { datalabels: { display: false } }, scales: { y: { beginAtZero: true } } }
             });
         }
 
         function actualizarEstructuraGraficos() {
-            let nuevosDatasets = categoriasMaestras.map(cat => {
-                let datasetExistente = graficoBarras.data.datasets.find(ds => ds.label === cat);
-                return {
-                    label: cat,
-                    backgroundColor: coloresCategorias[cat],
-                    data: datasetExistente ? datasetExistente.data : []
-                };
-            });
-            graficoBarras.data.datasets = nuevosDatasets;
-            graficoBarras.update();
+            // Este método ahora solo actualiza la Dona en vivo. 
+            // Las barras se actualizan al entrar a la pestaña o cambiar el filtro.
+            if(document.getElementById('vista-historial').classList.contains('activa')){
+                actualizarGraficoHistorial();
+            }
         }
 
         function actualizarGraficoHistorial() {
             let meses = Object.keys(baseDeDatos).sort();
-            let datosPorCategoria = {};
-            categoriasMaestras.forEach(cat => datosPorCategoria[cat] = []);
+            let filtroSeleccionado = document.getElementById("filtro-historial").value;
+            let datasetsMostrar = [];
 
-            meses.forEach(mes => {
-                let totalesMes = {};
-                categoriasMaestras.forEach(cat => totalesMes[cat] = 0);
-                
-                baseDeDatos[mes].gastos.forEach(gasto => {
-                    if(totalesMes[gasto.categoria] !== undefined){
-                        totalesMes[gasto.categoria] += gasto.monto;
-                    }
-                });
+            categoriasMaestras.forEach(cat => {
+                // Si el usuario eligió "todas" o eligió exactamente esta categoría, la procesamos
+                if (filtroSeleccionado === "todas" || filtroSeleccionado === cat) {
+                    let datosMesAMes = [];
+                    
+                    meses.forEach(mes => {
+                        let totalMes = 0;
+                        baseDeDatos[mes].gastos.forEach(g => {
+                            if (g.categoria === cat) totalMes += g.monto;
+                        });
+                        datosMesAMes.push(totalMes);
+                    });
 
-                categoriasMaestras.forEach(cat => {
-                    datosPorCategoria[cat].push(totalesMes[cat]);
-                });
+                    datasetsMostrar.push({
+                        label: cat,
+                        backgroundColor: coloresCategorias[cat],
+                        data: datosMesAMes
+                    });
+                }
             });
 
             graficoBarras.data.labels = meses;
-            graficoBarras.data.datasets.forEach(dataset => {
-                let categoria = dataset.label;
-                if(datosPorCategoria[categoria]) {
-                     dataset.data = datosPorCategoria[categoria];
-                }
-            });
+            graficoBarras.data.datasets = datasetsMostrar;
             graficoBarras.update();
-        }
-
-        // ==========================================
-        // MOCK DATA (Datos de prueba para presentación)
-        // ==========================================
-        function cargarDatosDePrueba(fechaHoy) {
-            let mesPasado = new Date(fechaHoy);
-            mesPasado.setMonth(mesPasado.getMonth() - 1);
-            let añoAnt = mesPasado.getFullYear();
-            let mesAnt = (mesPasado.getMonth() + 1).toString().padStart(2, '0');
-            let strMesAnterior = añoAnt + "-" + mesAnt;
-
-            baseDeDatos[strMesAnterior] = {
-                ingreso: 1500000,
-                gastos: [
-                    { id: 1, descripcion: "Supermercado (Compra mensual)", monto: 200000, categoria: "Supermercado" },
-                    { id: 2, descripcion: "Alquiler y expensas", monto: 450000, categoria: "Gastos del hogar" },
-                    { id: 3, descripcion: "Internet y luz", monto: 45000, categoria: "Gastos del hogar" },
-                    { id: 4, descripcion: "Nafta auto", monto: 80000, categoria: "Transporte" },
-                    { id: 5, descripcion: "Cena fuera", monto: 35000, categoria: "Ocio" }
-                ]
-            };
         }
     </script>
 </body>
